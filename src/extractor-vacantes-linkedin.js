@@ -1,9 +1,9 @@
-var xpath = $x;
-
-var resultados = [];
+import { xpath } from './utils/xpath.mjs';
+globalThis.xpath = xpath;
+var resultados = globalThis.resultados = [];
 
 var validacionBotónSiguiente = false;
-var botónSiguiente = xpath(
+var botónSiguiente = location.pathname.startsWith('/jobs/') && xpath(
     "((//main/div/div)[2]/div/div/div/div/div/button)[last()]"
 );
 if (botónSiguiente && botónSiguiente.length > 0) {
