@@ -1,0 +1,32 @@
+# Depurar desde Visual Studio Code
+
+[Volver a la portada](../../README.md)
+
+1. Abre `proyecto.code-workspace` en VS Code y guarda el archivo que quieres depurar.
+2. Pon un breakpoint en una línea ejecutable del archivo original y pulsa **F5** con la configuración CDP del workspace.
+3. Si VS Code muestra un selector, elige la pestaña que quieres depurar.
+4. Ejecuta el archivo en esa misma pestaña desde PowerShell o mediante la tarea de JavaScript activo. **Ctrl+Mayús+B** ejecuta el archivo declarado en `edgeCdp.archivoPrincipal`.
+
+F5 prepara la conexión del depurador. La evaluación del archivo empieza con el comando o la tarea de ejecución. El puente se conecta a la pestaña abierta sin navegarla ni recargarla. Mientras el archivo aún no se haya cargado, el breakpoint puede aparecer vacío. El cargador asigna una URL al código evaluado y esbuild incorpora mapas de fuentes en los módulos.
+
+Para iniciar otra sesión, termina primero la ejecución con el [comando de parada](parada.md) si sigue activa. Después desconecta con **Mayús+F5** y espera a que se cierre el puente antes de volver a pulsar **F5**. Si estás cambiando el número de pestañas durante una prueba, sigue la [secuencia de verificación](verificacion.md#preparar-cada-sesión).
+
+## Filtrar los registros en VS Code
+
+1. Abre `proyecto.code-workspace` y busca `edgeCdp.nivelesConsola` dentro de `settings`.
+2. Elige qué quieres ver en la **Consola de depuración**.
+
+   | Qué quieres ver | Cómo dejar la opción |
+   | --- | --- |
+   | Advertencias y errores en la misma sesión | Deja `["warning", "error"]`, la selección inicial del proyecto. |
+   | Información, advertencias y errores en la misma sesión | Usa `["info", "warning", "error"]`. |
+   | Ocultar todos los niveles de registro | Deja la opción con una lista vacía, `[]`. |
+   | Mostrar todos los niveles | Elimina la opción `edgeCdp.nivelesConsola` de `settings`. |
+
+   Puedes combinar `verbose` (por ejemplo, `console.debug`), `info` (`console.log` y `console.info`), `warning` (`console.warn`) y `error` (`console.error`).
+
+3. Guarda el archivo. Si ya estás depurando, desconecta la sesión y vuelve a pulsar **F5**. El puente lee la lista cuando se inicia la conexión.
+
+El puente CDP revisa el nivel de cada mensaje de Edge antes de reenviarlo a VS Code. Con una lista configurada, pasa los mensajes cuyo nivel figure en ella, tanto los de la página como los de tus scripts. Las excepciones de JavaScript y los mensajes propios del depurador pueden aparecer incluso con la lista vacía. Edge DevTools conserva sus propios filtros, y este ajuste se aplica solo a la conexión de depuración de VS Code.
+
+En **Edge → DevTools → Fuentes → Área de trabajo** puedes añadir la carpeta del repositorio para ver sus archivos locales. El área de trabajo y los archivos cargados en el contexto de la página cumplen funciones distintas.
