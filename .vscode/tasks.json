@@ -1,0 +1,50 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Edge: preparar conexion CDP",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy", "RemoteSigned",
+                "-File", "${workspaceFolder}/scripts/Conectar-DepuracionEdge.ps1"
+            ],
+            "isBackground": true,
+            "problemMatcher": {
+                "owner": "edge-cdp",
+                "pattern": { "regexp": "^([^:]+):(\\d+): (.+)$", "file": 1, "line": 2, "message": 3 },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "CDP: preparando conexion",
+                    "endsPattern": "CDP: conexion lista"
+                }
+            }
+        },
+        {
+            "label": "Edge: ejecutar archivo principal",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy", "RemoteSigned",
+                "-File", "${workspaceFolder}/scripts/ejecutar-javascript.ps1",
+                "-Archivo", "${workspaceFolder}/${config:edgeCdp.archivoPrincipal}"
+            ],
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "Edge: ejecutar el JavaScript activo",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy", "RemoteSigned",
+                "-File", "${workspaceFolder}/scripts/ejecutar-javascript.ps1",
+                "-Archivo", "${file}"
+            ],
+            "problemMatcher": []
+        }
+    ]
+}

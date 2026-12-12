@@ -1,0 +1,18 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Depurar JavaScript en Edge (CDP)",
+            "type": "msedge",
+            "request": "attach",
+            "address": "127.0.0.1",
+            "port": 9222,
+            "inspectUri": "ws://127.0.0.1:9223{browserInspectUriPath}",
+            "urlFilter": "${config:edgeCdp.filtroPestana}",
+            "targetSelection": "pick",
+            "pauseForSourceMap": true,
+            "preLaunchTask": "Edge: preparar conexion CDP",
+            "webRoot": "${workspaceFolder}"
+        }
+    ]
+}
