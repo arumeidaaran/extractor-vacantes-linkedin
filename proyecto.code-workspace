@@ -1,0 +1,10 @@
+{
+    "folders": [{ "path": "." }],
+    "settings": {
+        "edgeCdp.urlInicial": "https://www.linkedin.com/",
+        "edgeCdp.filtroPestana": "https://www.linkedin.com/*",
+        "edgeCdp.archivoPrincipal": "src/extractor-vacantes-linkedin.js",
+        "edgeCdp.entradasModulo": ["src/extractor-vacantes-linkedin.js"],
+        "edgeCdp.claveEjecucion": "extractor-vacantes-linkedin.cdp"
+    }
+}

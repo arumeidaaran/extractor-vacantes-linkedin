@@ -1,0 +1,111 @@
+$script:IdSolicitudCDP = 0
+
+function Leer-ConfiguracionCDP {
+    $Proyecto = Split-Path -Parent $PSScriptRoot
+    $Workspace = Join-Path $Proyecto 'proyecto.code-workspace'
+    $Ajustes = (Get-Content -LiteralPath $Workspace -Raw -Encoding UTF8 | ConvertFrom-Json).settings
+    $Configuracion = @{
+        UrlInicial = $Ajustes.'edgeCdp.urlInicial'
+        FiltroPestana = $Ajustes.'edgeCdp.filtroPestana'
+        EntradasModulo = $Ajustes.'edgeCdp.entradasModulo'
+        ClaveEjecucion = $Ajustes.'edgeCdp.claveEjecucion'
+    }
+    if (!$Configuracion.UrlInicial -or !$Configuracion.FiltroPestana) {
+        throw "Define edgeCdp.urlInicial y edgeCdp.filtroPestana en $Workspace."
+    }
+    if ($Configuracion.ClaveEjecucion -notmatch '^[a-zA-Z0-9._-]+$') {
+        throw 'edgeCdp.claveEjecucion debe usar letras, numeros, puntos, guiones o guiones bajos.'
+    }
+    $Configuracion
+}
+
+function Obtener-WebSocketDestino([string]$IdPestana, [string]$FiltroPestana) {
+    $Destinos = Invoke-RestMethod -Uri 'http://127.0.0.1:9222/json/list' -TimeoutSec 5
+    $Pestanas = @(
+        $Destinos | Where-Object {
+            $_.type -eq "page" -and
+            $_.url -like $FiltroPestana -and
+            (!$IdPestana -or $_.id -eq $IdPestana)
+        }
+    )
+
+    if ($Pestanas.Count -ne 1) {
+        $Pestanas | Select-Object id, url | Format-Table | Out-Host
+        throw "Se requiere una pestana que coincida con $FiltroPestana. Si hay varias, usa -IdPestana."
+    }
+
+    [uri]$Pestanas[0].webSocketDebuggerUrl
+}
+
+function Invoke-JavaScript($Socket, $Codigo, [bool]$DevolverValor, $Cancelacion = [Threading.CancellationToken]::None, [bool]$ModoREPL = $true, [string]$BindingSalida) {
+    $Respuesta = Invoke-CDP $Socket 'Runtime.evaluate' @{
+        expression = $Codigo
+        includeCommandLineAPI = $true
+        awaitPromise = $true
+        replMode = $ModoREPL
+        returnByValue = $DevolverValor
+    } $Cancelacion -BindingSalida $BindingSalida
+    if ($Respuesta.exceptionDetails) {
+        throw ($Respuesta.exceptionDetails | ConvertTo-Json -Depth 10)
+    }
+    $Respuesta.result
+}
+
+function Invoke-CDP($Socket, [string]$Metodo, [hashtable]$Parametros, $Cancelacion = [Threading.CancellationToken]::None, [scriptblock]$AlEvento, [string]$BindingSalida) {
+    $script:IdSolicitudCDP++
+    $IdSolicitud = $script:IdSolicitudCDP
+    $Solicitud = @{ id = $IdSolicitud; method = $Metodo; params = $Parametros } | ConvertTo-Json -Depth 10 -Compress
+    $Bytes = [System.Text.Encoding]::UTF8.GetBytes($Solicitud)
+
+    Write-Verbose "CDP -> $Metodo"
+    [void]$Socket.SendAsync(
+        [System.ArraySegment[byte]]::new($Bytes),
+        [System.Net.WebSockets.WebSocketMessageType]::Text,
+        $true,
+        $Cancelacion
+    ).GetAwaiter().GetResult()
+
+    $Buffer = [byte[]]::new(65536)
+
+    do {
+        $Memoria = [System.IO.MemoryStream]::new()
+
+        try {
+            do {
+                $Mensaje = $Socket.ReceiveAsync(
+                    [System.ArraySegment[byte]]::new($Buffer),
+                    $Cancelacion
+                ).GetAwaiter().GetResult()
+
+                if ($Mensaje.MessageType -eq
+                    [System.Net.WebSockets.WebSocketMessageType]::Close) {
+                    throw "El navegador cerró la conexión."
+                }
+
+                $Memoria.Write($Buffer, 0, $Mensaje.Count)
+
+            } until ($Mensaje.EndOfMessage)
+
+            $Respuesta = [System.Text.Encoding]::UTF8.GetString(
+                $Memoria.ToArray()
+            ) | ConvertFrom-Json
+
+        } finally {
+            $Memoria.Dispose()
+        }
+        if ($AlEvento -and $Respuesta.method) {
+            & $AlEvento $Respuesta
+        }
+        if ($BindingSalida -and $Respuesta.method -eq 'Runtime.bindingCalled' -and $Respuesta.params.name -eq $BindingSalida) {
+            return @{ result = @{ value = $Respuesta.params.payload } }
+        }
+
+    } until ($Respuesta.id -eq $IdSolicitud)
+    Write-Verbose "CDP <- $Metodo"
+
+    if ($Respuesta.error) {
+        throw $Respuesta.error.message
+    }
+
+    $Respuesta.result
+}
