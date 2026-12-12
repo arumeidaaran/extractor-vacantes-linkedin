@@ -3,10 +3,10 @@ param()
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'cdp.ps1')
-$Configuracion = Leer-ConfiguracionCDP
+$Configuracion = Get-CdpConfiguration
 $Endpoint = 'http://127.0.0.1:9222/json'
 
-function Leer-DestinosEdge {
+function Get-EdgeTarget {
     try {
         Invoke-RestMethod -Uri "$Endpoint/list" -TimeoutSec 1
     } catch [System.Net.WebException] {
@@ -14,7 +14,7 @@ function Leer-DestinosEdge {
     }
 }
 
-$Destinos = Leer-DestinosEdge
+$Destinos = Get-EdgeTarget
 if ($null -eq $Destinos) {
     $Edge = @(
         "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
@@ -33,7 +33,7 @@ if ($null -eq $Destinos) {
     $Limite = [DateTime]::UtcNow.AddSeconds(20)
     do {
         Start-Sleep -Milliseconds 250
-        $Destinos = Leer-DestinosEdge
+        $Destinos = Get-EdgeTarget
     } until ($null -ne $Destinos -or [DateTime]::UtcNow -ge $Limite)
     if ($null -eq $Destinos) { throw 'Edge no abrio el puerto CDP 9222.' }
 }
@@ -46,7 +46,7 @@ Write-Host "Abriendo $($Configuracion.UrlInicial) en el perfil de depuracion."
 $NuevaPestana = Invoke-RestMethod -Method Put -Uri "$Endpoint/new?$([uri]::EscapeDataString($Configuracion.UrlInicial))" -TimeoutSec 5
 $Limite = [DateTime]::UtcNow.AddSeconds(20)
 do {
-    $Destinos = Leer-DestinosEdge
+    $Destinos = Get-EdgeTarget
     $Pestana = $Destinos | Where-Object { $_.id -eq $NuevaPestana.id -and $_.url -like $Configuracion.FiltroPestana }
     if ($Pestana) { return }
     Start-Sleep -Milliseconds 250

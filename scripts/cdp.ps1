@@ -1,6 +1,6 @@
 $script:IdSolicitudCDP = 0
 
-function Leer-ConfiguracionCDP {
+function Get-CdpConfiguration {
     $Proyecto = Split-Path -Parent $PSScriptRoot
     $Workspace = Join-Path $Proyecto 'proyecto.code-workspace'
     $Ajustes = (Get-Content -LiteralPath $Workspace -Raw -Encoding UTF8 | ConvertFrom-Json).settings
@@ -9,6 +9,7 @@ function Leer-ConfiguracionCDP {
         FiltroPestana = $Ajustes.'edgeCdp.filtroPestana'
         EntradasModulo = $Ajustes.'edgeCdp.entradasModulo'
         ClaveEjecucion = $Ajustes.'edgeCdp.claveEjecucion'
+        NivelesConsola = $Ajustes.'edgeCdp.nivelesConsola'
     }
     if (!$Configuracion.UrlInicial -or !$Configuracion.FiltroPestana) {
         throw "Define edgeCdp.urlInicial y edgeCdp.filtroPestana en $Workspace."
@@ -19,7 +20,7 @@ function Leer-ConfiguracionCDP {
     $Configuracion
 }
 
-function Obtener-WebSocketDestino([string]$IdPestana, [string]$FiltroPestana) {
+function Get-EdgeTargetWebSocket([string]$IdPestana, [string]$FiltroPestana) {
     $Destinos = Invoke-RestMethod -Uri 'http://127.0.0.1:9222/json/list' -TimeoutSec 5
     $Pestanas = @(
         $Destinos | Where-Object {

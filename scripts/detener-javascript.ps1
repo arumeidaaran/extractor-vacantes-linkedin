@@ -9,8 +9,8 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'cdp.ps1')
 
-$Configuracion = Leer-ConfiguracionCDP
-$Destino = Obtener-WebSocketDestino $IdPestana $Configuracion.FiltroPestana
+$Configuracion = Get-CdpConfiguration
+$Destino = Get-EdgeTargetWebSocket $IdPestana $Configuracion.FiltroPestana
 $Socket = [System.Net.WebSockets.ClientWebSocket]::new()
 $Limite = [Threading.CancellationTokenSource]::new(5000)
 try {

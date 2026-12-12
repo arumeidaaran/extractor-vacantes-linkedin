@@ -10,7 +10,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'cdp.ps1')
-$Configuracion = Leer-ConfiguracionCDP
+$Configuracion = Get-CdpConfiguration
 
 $Rutas = foreach ($Componente in $Archivo) {
     $ArchivoLocal = Get-Item -LiteralPath $Componente
@@ -25,7 +25,7 @@ $EntradasModulo = foreach ($Entrada in $Configuracion.EntradasModulo) {
     [IO.Path]::GetFullPath((Join-Path $RaizProyecto $Entrada))
 }
 
-function Esperar-Documento($Socket, [string]$FiltroPestana) {
+function Wait-EdgeDocument($Socket, [string]$FiltroPestana) {
     $ComprobarPagina = @'
 (() => {
     return {
@@ -145,11 +145,11 @@ function Invoke-Componente($Socket, $Ruta) {
 if (!$IdPestana) {
     & (Join-Path $PSScriptRoot 'Start-DebugModeMicrosoftEdge.ps1')
 }
-$Destino = Obtener-WebSocketDestino $IdPestana $Configuracion.FiltroPestana
+$Destino = Get-EdgeTargetWebSocket $IdPestana $Configuracion.FiltroPestana
 $Socket = [System.Net.WebSockets.ClientWebSocket]::new()
 try {
     [void]$Socket.ConnectAsync($Destino, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
-    Esperar-Documento $Socket $Configuracion.FiltroPestana
+    Wait-EdgeDocument $Socket $Configuracion.FiltroPestana
     foreach ($Ruta in $Rutas) {
         Invoke-Componente $Socket $Ruta
     }
