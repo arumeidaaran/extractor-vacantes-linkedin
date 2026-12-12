@@ -10,7 +10,8 @@ function Get-EdgeTarget {
     try {
         Invoke-RestMethod -Uri "$Endpoint/list" -TimeoutSec 1
     } catch [System.Net.WebException] {
-        if ($_.Exception.Status -notin 'ConnectFailure', 'Timeout') { throw }
+        # Windows PowerShell can report a short request timeout as RequestCanceled.
+        if ($_.Exception.Status -notin 'ConnectFailure', 'Timeout', 'RequestCanceled') { throw }
     }
 }
 
