@@ -1,7 +1,10 @@
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Archivo')]
 param(
-    [Parameter(Mandatory = $true)]
+    [Parameter(Mandatory = $true, ParameterSetName = 'Archivo')]
     [string[]]$Archivo,
+
+    [Parameter(Mandatory = $true, ParameterSetName = 'Principal')]
+    [switch]$Principal,
 
     [string]$IdPestana,
 
@@ -11,6 +14,14 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'cdp.ps1')
 $Configuracion = Get-CdpConfiguration
+$RaizProyecto = Split-Path -Parent $PSScriptRoot
+
+if ($Principal) {
+    if (!$Configuracion.ArchivoPrincipal) {
+        throw 'Define archivoPrincipal en edge-cdp.json o usa -Archivo.'
+    }
+    $Archivo = Join-Path $RaizProyecto $Configuracion.ArchivoPrincipal
+}
 
 $Rutas = foreach ($Componente in $Archivo) {
     $ArchivoLocal = Get-Item -LiteralPath $Componente
@@ -20,7 +31,6 @@ $Rutas = foreach ($Componente in $Archivo) {
     $ArchivoLocal.FullName
 }
 
-$RaizProyecto = Split-Path -Parent $PSScriptRoot
 $EntradasModulo = foreach ($Entrada in $Configuracion.EntradasModulo) {
     [IO.Path]::GetFullPath((Join-Path $RaizProyecto $Entrada))
 }

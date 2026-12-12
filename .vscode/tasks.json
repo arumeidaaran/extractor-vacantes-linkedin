@@ -29,7 +29,7 @@
                 "-NoProfile",
                 "-ExecutionPolicy", "RemoteSigned",
                 "-File", "${workspaceFolder}/scripts/ejecutar-javascript.ps1",
-                "-Archivo", "${workspaceFolder}/${config:edgeCdp.archivoPrincipal}"
+                "-Principal"
             ],
             "group": { "kind": "build", "isDefault": true },
             "problemMatcher": []

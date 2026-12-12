@@ -2,20 +2,38 @@ $script:IdSolicitudCDP = 0
 
 function Get-CdpConfiguration {
     $Proyecto = Split-Path -Parent $PSScriptRoot
-    $Workspace = Join-Path $Proyecto 'proyecto.code-workspace'
-    $Ajustes = (Get-Content -LiteralPath $Workspace -Raw -Encoding UTF8 | ConvertFrom-Json).settings
-    $Configuracion = @{
-        UrlInicial = $Ajustes.'edgeCdp.urlInicial'
-        FiltroPestana = $Ajustes.'edgeCdp.filtroPestana'
-        EntradasModulo = $Ajustes.'edgeCdp.entradasModulo'
-        ClaveEjecucion = $Ajustes.'edgeCdp.claveEjecucion'
-        NivelesConsola = $Ajustes.'edgeCdp.nivelesConsola'
+    $RutaAjustes = Join-Path $Proyecto 'edge-cdp.json'
+    $Ajustes = Get-Content -LiteralPath $RutaAjustes -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($Ajustes.filtroPestana -isnot [string] -or [string]::IsNullOrWhiteSpace($Ajustes.filtroPestana)) {
+        throw "Define filtroPestana en $RutaAjustes."
     }
-    if (!$Configuracion.UrlInicial -or !$Configuracion.FiltroPestana) {
-        throw "Define edgeCdp.urlInicial y edgeCdp.filtroPestana en $Workspace."
+
+    if (!$Ajustes.urlInicial) {
+        throw "Define urlInicial en $RutaAjustes."
+    }
+    if ($Ajustes.urlInicial -match '^(https?|file)://') {
+        $UrlInicial = ([uri]$Ajustes.urlInicial).AbsoluteUri
+    } else {
+        $Pagina = Get-Item -LiteralPath (Join-Path $Proyecto $Ajustes.urlInicial)
+        if ($Pagina -isnot [System.IO.FileInfo]) {
+            throw "urlInicial debe ser una URL o un archivo local: $($Ajustes.urlInicial)."
+        }
+        $UrlInicial = ([uri]::new($Pagina.FullName)).AbsoluteUri
+    }
+
+    $Configuracion = @{
+        UrlInicial = $UrlInicial
+        FiltroPestana = $Ajustes.filtroPestana
+        ArchivoPrincipal = $Ajustes.archivoPrincipal
+        EntradasModulo = $Ajustes.entradasModulo
+        ClaveEjecucion = $Ajustes.claveEjecucion
+        NivelesConsola = $Ajustes.nivelesConsola
+    }
+    if ($Configuracion.UrlInicial -notlike $Configuracion.FiltroPestana) {
+        throw "La URL inicial debe coincidir con filtroPestana en $RutaAjustes."
     }
     if ($Configuracion.ClaveEjecucion -notmatch '^[a-zA-Z0-9._-]+$') {
-        throw 'edgeCdp.claveEjecucion debe usar letras, numeros, puntos, guiones o guiones bajos.'
+        throw 'claveEjecucion debe usar letras, numeros, puntos, guiones o guiones bajos.'
     }
     $Configuracion
 }

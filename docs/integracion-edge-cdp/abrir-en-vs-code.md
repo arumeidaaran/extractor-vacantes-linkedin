@@ -2,12 +2,12 @@
 
 [Volver a la portada](../../README.md)
 
-Para usar **F5** o **Ctrl+Mayús+B**, abre el archivo de espacio de trabajo desde la raíz del repositorio:
+Abre la raíz del repositorio desde **Archivo → Abrir carpeta**. Desde PowerShell en la raíz, puedes usar:
 
 ```powershell
-code .\proyecto.code-workspace
+code .
 ```
 
-También puedes seleccionarlo en **Archivo → Abrir espacio de trabajo desde archivo**.
+También puedes abrir [proyecto.code-workspace](../../proyecto.code-workspace) desde **Archivo → Abrir espacio de trabajo desde archivo** o con `code .\proyecto.code-workspace`. Las dos formas cargan las tareas y la configuración de depuración de `.vscode/`.
 
-**`code .` sirve para editar los archivos.** Al abrir solo la carpeta, VS Code no carga los ajustes de `proyecto.code-workspace`, así que F5 no puede resolver el filtro de pestañas y Ctrl+Mayús+B no puede resolver la ruta del archivo principal. Los comandos directos de PowerShell leen el archivo por su cuenta y funcionan incluso con VS Code cerrado.
+Usa **F5** para [conectar el depurador](depuracion.md) y **Ctrl+Mayús+B** para ejecutar el [archivo principal configurado](configuracion.md). Los comandos directos de [PowerShell](ejecucion.md) también funcionan con VS Code cerrado.

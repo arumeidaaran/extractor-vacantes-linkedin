@@ -4,11 +4,17 @@
 
 Comprueba la ejecución con una y con dos pestañas, con y sin VS Code conectado. Con dos pestañas compatibles, verifica que PowerShell liste ambos IDs si se omite la selección y que la ejecución solo alcance la pestaña elegida. Durante la depuración, confirma que el breakpoint se alcanza en el archivo original. Prueba también la parada mientras el código está activo y mientras está pausado. En ambos casos, comprueba que termina la ejecución y que la terminal que la inició recibe la confirmación. La secuencia de pruebas del repositorio está en [AGENTS.md](../../AGENTS.md).
 
+## Preparar los datos de prueba
+
+1. [Configura los destinos](configuracion.md) y usa un JavaScript de tu proyecto o prepara una copia temporal de la plantilla fuera del repositorio. Para probar la parada, elige un módulo que permanezca activo el tiempo suficiente.
+2. Abre la pestaña objetivo en el perfil de depuración de Edge. Para los casos con dos pestañas, abre otra URL compatible con `filtroPestana` de `edge-cdp.json` y comprueba que puedes distinguir ambos destinos.
+3. Ejecuta con `-Principal` si configuraste el archivo principal o indica el archivo con `-Archivo`. Para seleccionar explícitamente el destino, añade el ID según la [guía de ejecución](ejecucion.md#elegir-una-pestaña). En los casos con depuración, pon un breakpoint en una línea ejecutable del archivo original y comprueba que Edge se detiene allí.
+
 ## Preparar cada sesión
 
 1. Antes de pulsar **F5**, abre las pestañas que vas a usar y comprueba que la sesión de depuración anterior terminó. Si VS Code pregunta si quieres iniciar otra sesión mientras una sigue activa, cancela el aviso y desconecta la anterior con **Mayús+F5**.
-2. Con dos pestañas, elige la pestaña objetivo en el selector de VS Code y pasa su mismo `-IdPestana` al comando de PowerShell.
-3. Al terminar, detén el código de prueba y espera a que salga el proceso que lo inició. Luego desconecta el depurador. El puente de esa sesión debe liberar el puerto `9223` antes de la siguiente prueba. Si la tarea **Edge: preparar conexion CDP** sigue activa, termínala desde VS Code o cierra la ventana aislada que la lanzó. Comprueba de nuevo el cierre y deja abiertas las pestañas que ya estaban allí.
+2. Con dos pestañas elegibles, deja abierta otra pestaña fuera del filtro y verifica que VS Code solo ofrece las dos que coinciden. Elige la pestaña objetivo y pasa su mismo `-IdPestana` al comando de PowerShell.
+3. Al terminar, detén el código de prueba y espera a que salga el proceso que lo inició. Luego desconecta el depurador. El puente de esa sesión debe liberar el puerto `9223` antes de la siguiente prueba. Si la tarea **Edge: preparar conexion CDP** sigue activa, termínala desde VS Code o cierra la ventana aislada que la lanzó. Comprueba de nuevo el cierre y deja abiertas las pestañas que ya estaban allí. Si creaste una copia temporal para las pruebas, elimínala al finalizar.
 
 Puedes consultar el registro del puente en Windows con `netsh http show servicestate view=requestq` y buscar `127.0.0.1:9223`. Para diagnosticar un fallo de conexión, revisa la terminal de la tarea de preparación. Mientras espera el WebSocket de VS Code, el puente responde con `404` a las peticiones que llegan por HTTP normal o a una ruta distinta. Conserva el mismo plazo de espera para la conexión válida.
 

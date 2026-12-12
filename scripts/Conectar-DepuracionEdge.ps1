@@ -3,10 +3,14 @@ param()
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'cdp.ps1')
-$Niveles = (Get-CdpConfiguration).NivelesConsola
+$Configuracion = Get-CdpConfiguration
+$Niveles = $Configuracion.NivelesConsola
+$Filtro = [System.Management.Automation.WildcardPattern]::new(
+    $Configuracion.FiltroPestana, [System.Management.Automation.WildcardOptions]::IgnoreCase
+)
 if ($null -ne $Niveles) {
     if ($Niveles -isnot [array]) {
-        throw 'edgeCdp.nivelesConsola debe ser una lista.'
+        throw 'nivelesConsola debe ser una lista en edge-cdp.json.'
     }
     foreach ($Nivel in $Niveles) {
         if ($Nivel -cnotin 'verbose', 'info', 'warning', 'error') {
@@ -17,12 +21,14 @@ if ($null -ne $Niveles) {
 Write-Host 'CDP: preparando conexion'
 & (Join-Path $PSScriptRoot 'Start-DebugModeMicrosoftEdge.ps1')
 
-Add-Type -ReferencedAssemblies 'System.Web.Extensions' -TypeDefinition @'
+$PowerShellAssembly = [System.Management.Automation.WildcardPattern].Assembly.Location
+Add-Type -ReferencedAssemblies 'System.Web.Extensions', $PowerShellAssembly -TypeDefinition @'
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.WebSockets;
+using System.Management.Automation;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -65,7 +71,64 @@ public static class EdgeDebugConnection {
         }
     }
 
-    private static async Task Relay(WebSocket source, WebSocket destination, bool outbound, HashSet<string> levels) {
+    private static bool IsExcludedPage(Dictionary<string, object> target, WildcardPattern filter) {
+        object type;
+        object url;
+        return target.TryGetValue("type", out type) && (string)type == "page" &&
+            (!target.TryGetValue("url", out url) || !filter.IsMatch((string)url ?? ""));
+    }
+
+    private static bool IsExcludedDiscovery(Dictionary<string, object> message, WildcardPattern filter,
+        Dictionary<string, string> pageSessions) {
+        object method;
+        if (!message.TryGetValue("method", out method)) return false;
+
+        switch (method as string) {
+            case "Target.attachedToTarget":
+                var attached = (Dictionary<string, object>)message["params"];
+                var attachedTarget = (Dictionary<string, object>)attached["targetInfo"];
+                if ((string)attachedTarget["type"] == "page") {
+                    pageSessions[(string)attached["sessionId"]] = (string)attachedTarget["targetId"];
+                }
+                return false;
+            case "Target.detachedFromTarget":
+                var detached = (Dictionary<string, object>)message["params"];
+                pageSessions.Remove((string)detached["sessionId"]);
+                return false;
+            case "Target.targetCreated":
+            case "Target.targetInfoChanged":
+                var parameters = (Dictionary<string, object>)message["params"];
+                var target = (Dictionary<string, object>)parameters["targetInfo"];
+                // Una pestaña ya conectada conserva su sesión aunque navegue a otra URL.
+                return IsExcludedPage(target, filter) && !pageSessions.ContainsValue((string)target["targetId"]);
+            default:
+                return false;
+        }
+    }
+
+    private static bool FilterTargetList(Dictionary<string, object> message, WildcardPattern filter) {
+        object payload;
+        if (!message.TryGetValue("result", out payload)) return false;
+        var result = payload as Dictionary<string, object>;
+        object targets;
+        if (result == null || !result.TryGetValue("targetInfos", out targets)) return false;
+
+        // js-debug construye el selector con Target.getTargets y luego observa el descubrimiento.
+        var visible = new List<object>();
+        bool removed = false;
+        foreach (Dictionary<string, object> target in (System.Collections.IEnumerable)targets) {
+            if (IsExcludedPage(target, filter)) {
+                removed = true;
+            } else {
+                visible.Add(target);
+            }
+        }
+        if (removed) result["targetInfos"] = visible;
+        return removed;
+    }
+
+    private static async Task Relay(WebSocket source, WebSocket destination, bool outbound, HashSet<string> levels, WildcardPattern filter) {
+        var pageSessions = new Dictionary<string, string>();
         var buffer = new byte[65536];
         var json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         while (source.State == WebSocketState.Open && destination.State == WebSocketState.Open) {
@@ -78,10 +141,16 @@ public static class EdgeDebugConnection {
                 } while (!part.EndOfMessage);
 
                 byte[] bytes = message.ToArray();
-                if (!outbound && levels != null && part.MessageType == WebSocketMessageType.Text) {
+                if (!outbound && part.MessageType == WebSocketMessageType.Text) {
                     var incoming = json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(bytes));
-                    string level = GetConsoleLevel(incoming);
-                    if (level != null && !levels.Contains(level)) continue;
+                    if (IsExcludedDiscovery(incoming, filter, pageSessions)) continue;
+                    if (levels != null) {
+                        string level = GetConsoleLevel(incoming);
+                        if (level != null && !levels.Contains(level)) continue;
+                    }
+                    if (FilterTargetList(incoming, filter)) {
+                        bytes = Encoding.UTF8.GetBytes(json.Serialize(incoming));
+                    }
                 }
                 if (outbound && part.MessageType == WebSocketMessageType.Text) {
                     var command = json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(bytes));
@@ -89,20 +158,20 @@ public static class EdgeDebugConnection {
                     if (command.TryGetValue("method", out method) && (string)method == "Target.setAutoAttach") {
                         // Deja que Edge ejecute los workers sin que VS Code intente depurarlos.
                         var parameters = (Dictionary<string, object>)command["params"];
-                        var filter = new List<object> {
+                        var targetTypes = new List<object> {
                             new { type = "worker", exclude = true },
                             new { type = "shared_worker", exclude = true },
                             new { type = "service_worker", exclude = true }
                         };
                         object existing;
                         if (parameters.TryGetValue("filter", out existing)) {
-                            foreach (var entry in (System.Collections.IEnumerable)existing) filter.Add(entry);
+                            foreach (var entry in (System.Collections.IEnumerable)existing) targetTypes.Add(entry);
                         } else {
-                            filter.Add(new { type = "browser", exclude = true });
-                            filter.Add(new { type = "tab", exclude = true });
-                            filter.Add(new object());
+                            targetTypes.Add(new { type = "browser", exclude = true });
+                            targetTypes.Add(new { type = "tab", exclude = true });
+                            targetTypes.Add(new object());
                         }
-                        parameters["filter"] = filter;
+                        parameters["filter"] = targetTypes;
                         bytes = Encoding.UTF8.GetBytes(json.Serialize(command));
                     }
                 }
@@ -111,7 +180,7 @@ public static class EdgeDebugConnection {
         }
     }
 
-    public static async Task Connect(HttpListener listener, Uri edge, string[] levels) {
+    public static async Task Connect(HttpListener listener, Uri edge, string[] levels, WildcardPattern filter) {
         var selected = levels == null ? null : new HashSet<string>(levels, StringComparer.Ordinal);
         var deadline = Task.Delay(30000);
         HttpListenerContext request;
@@ -133,7 +202,7 @@ public static class EdgeDebugConnection {
             }
             var context = await request.AcceptWebSocketAsync(null);
             using (var editor = context.WebSocket) {
-                await await Task.WhenAny(Relay(editor, browser, true, null), Relay(browser, editor, false, selected));
+                await await Task.WhenAny(Relay(editor, browser, true, null, filter), Relay(browser, editor, false, selected, filter));
             }
         }
     }
@@ -150,7 +219,7 @@ $Escucha.Prefixes.Add('http://127.0.0.1:9223/')
 try {
     $Escucha.Start()
     Write-Host 'CDP: conexion lista'
-    [EdgeDebugConnection]::Connect($Escucha, $DestinoEdge, $Niveles).GetAwaiter().GetResult()
+    [EdgeDebugConnection]::Connect($Escucha, $DestinoEdge, $Niveles, $Filtro).GetAwaiter().GetResult()
 } finally {
     $Escucha.Close()
 }

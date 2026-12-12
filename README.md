@@ -28,12 +28,12 @@ Este proyecto recorre los resultados de una búsqueda de empleo abierta en Linke
 3. Desde la raíz del repositorio, ejecuta el archivo principal en PowerShell.
 
    ```powershell
-   & .\scripts\ejecutar-javascript.ps1 -Archivo .\src\extractor-vacantes-linkedin.js
+   & .\scripts\ejecutar-javascript.ps1 -Principal
    ```
 
 4. Consulta la tabla en la consola de Edge DevTools. Si hay varias pestañas compatibles, [elige la búsqueda por su ID](docs/integracion-edge-cdp/ejecucion.md#elegir-una-pestaña).
 
-Si quieres depurar, abre `proyecto.code-workspace` en VS Code, pulsa **F5** y después ejecuta el archivo. Para interrumpirlo, usa el [comando de parada](docs/integracion-edge-cdp/parada.md) desde otra terminal.
+Para depurar, abre la raíz con `code .` o abre [`proyecto.code-workspace`](proyecto.code-workspace). Pon un breakpoint en el extractor y pulsa **F5**. Con una sola pestaña compatible, ejecuta con **Ctrl+Mayús+B**. Si hay varias, elige la búsqueda en el selector de VS Code y pasa el ID de esa pestaña a PowerShell con `-IdPestana`. Para interrumpir la ejecución, usa el [comando de parada](docs/integracion-edge-cdp/parada.md) desde otra terminal.
 
 ## Estructura del proyecto
 
@@ -42,8 +42,9 @@ Si quieres depurar, abre `proyecto.code-workspace` en VS Code, pulsa **F5** y de
 | [`src/`](src/) | Extractor, utilidad XPath y lector independiente de CSV. |
 | [`datos/`](datos/) | CSV de prueba que se puede abrir con el lector. |
 | [`scripts/`](scripts/) | Arranque de Edge, ejecución y parada, puente CDP e instalador de esbuild. |
-| [`.vscode/`](.vscode/) | Configuración de depuración y tareas de VS Code. |
-| [`proyecto.code-workspace`](proyecto.code-workspace) | Destino, entradas JavaScript y niveles de registro de la sesión de depuración. |
+| [`edge-cdp.json`](edge-cdp.json) | URL inicial, filtro de pestañas y entrada del extractor, junto con sus opciones de ejecución. |
+| [`.vscode/`](.vscode/) | Configuración genérica de la conexión y las tareas de VS Code. |
+| [`proyecto.code-workspace`](proyecto.code-workspace) | Archivo opcional para abrir el repositorio como espacio de trabajo. |
 | [`esbuild-version.txt`](esbuild-version.txt) y `.tools/` | Versión configurada y carpeta local del ejecutable. |
 | [`docs/`](docs/) | Documentación detallada de cada capa. |
 
@@ -51,7 +52,7 @@ Si quieres depurar, abre `proyecto.code-workspace` en VS Code, pulsa **F5** y de
 
 El JavaScript de `src/` lee el DOM de LinkedIn, recorre las vacantes y reúne los resultados. La integración selecciona una pestaña, resuelve los módulos y entrega el JavaScript a Edge mediante CDP. También ofrece acciones separadas para depurar y detener la ejecución.
 
-Si cambia el diseño de LinkedIn, revisa los selectores del extractor. Si reutilizas la integración con otro sitio o archivo, ajusta el destino y las entradas en la [configuración del espacio de trabajo](docs/integracion-edge-cdp/configuracion.md).
+Si cambia el diseño de LinkedIn, revisa los selectores del extractor. La URL inicial y la entrada del extractor se configuran en [`edge-cdp.json`](edge-cdp.json), que también define el patrón `https://www.linkedin.com/*` en `filtroPestana`. PowerShell y el puente CDP del depurador usan ese mismo valor para encontrar las pestañas compatibles. [`.vscode/launch.json`](.vscode/launch.json) contiene la configuración genérica de conexión. Para cambiar el destino o el archivo de entrada, sigue la [guía de configuración](docs/integracion-edge-cdp/configuracion.md).
 
 ## Documentación del extractor
 
