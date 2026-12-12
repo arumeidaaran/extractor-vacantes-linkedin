@@ -3,12 +3,6 @@ Thumbs.db
 Desktop.ini
 $RECYCLE.BIN/
 
-# Visual Studio Code
-.vscode/*
-!.vscode/extensions.json
-!.vscode/tasks.json
-!.vscode/launch.json
-
 # Variables de entorno y credenciales
 .env
 .env.*
@@ -27,3 +21,4 @@ pgpass.conf
 
 # Personal
 temp/
+.tools/
