@@ -4,5 +4,5 @@
     "archivoPrincipal":  "src/extractor-vacantes-linkedin.js",
     "entradasModulo":  ["src/extractor-vacantes-linkedin.js"],
     "claveEjecucion":  "extractor-vacantes-linkedin.cdp",
-    "nivelesConsola":  ["info"]
+    "nivelesConsola":  ["error"]
 }

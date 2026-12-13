@@ -1,6 +1,11 @@
 import { xpath } from './utils/xpath.mjs';
 globalThis.xpath = xpath;
 var resultados = globalThis.resultados = [];
+var listaModalidades = [
+    'EN REMOTO',
+    'HÍBRIDO',
+    'PRESENCIAL'
+];
 
 var validacionBotónSiguiente = false;
 var botónSiguiente = location.pathname.startsWith('/jobs/') && xpath(
@@ -35,20 +40,31 @@ while (validacionBotónSiguiente) {
     for (var elemento of elementos) {
         var elementoCardVacante = false;
         var elementoEmpresa = false;
-        var enlaceVacante = false;
-        var textoEnlace = false;
+        var elementoUbicacion = false;
+        var elementoModalidadTrabajo = false;
+        var elementoEnlaceVacante = false;
+
+        var textoEnlaceVacante = '';
+        var rutaEnlaceVacante = '';
+        var textoElementoEmpresa = '';
+        var textoElementoUbicacion = '';
+        var textoModalidadTrabajo = '';
+
+        var ubicacionDividida = [];
+        var ubicacion = {
+            "ciudad": null,
+            "region": null,
+            "pais": null
+        };
 
         var validacionElementoActivo = false;
         while (!validacionElementoActivo) {
             await new Promise(resolve => setTimeout(resolve, 1000));
 
             elementoCardVacante = xpath("(.//p/span)[2]", elemento)[0];
-            elementoEmpresa = xpath("((//main/div/div)[2]/div/div/div/div/div//p/a)[1]")[0];
+            
 
-            if (
-                elementoCardVacante && elementoCardVacante.innerText != '' &&
-                elementoEmpresa && elementoEmpresa.innerText != ''
-            ) {
+            if (elementoCardVacante && elementoCardVacante.innerText != '') {
                 validacionElementoActivo = true;
             };
         }
@@ -56,9 +72,9 @@ while (validacionBotónSiguiente) {
         elementoCardVacante.scrollIntoView({block: 'center'});
         elementoCardVacante.click();
 
-        textoEnlace = elementoCardVacante.innerText.trim();
-        textoEnlace = textoEnlace.replace('Seleccionado, ', '');
-        textoEnlace = textoEnlace.split('\n')[0];
+        textoEnlaceVacante = elementoCardVacante.innerText.trim();
+        textoEnlaceVacante = textoEnlaceVacante.replace('Seleccionado, ', '');
+        textoEnlaceVacante = textoEnlaceVacante.split('\n')[0];
 
         var validacionTituloActivo = false;
         var limite_tiempo = 120;
@@ -66,9 +82,17 @@ while (validacionBotónSiguiente) {
         while (!validacionTituloActivo && contage_tiempo <= limite_tiempo) {
             await new Promise(resolve => setTimeout(resolve, 1000));
 
-            enlaceVacante = xpath(`//p/a[contains(text(), "${textoEnlace}")]`)[0];
+            elementoEnlaceVacante = xpath(`//p/a[contains(text(), "${textoEnlaceVacante}")]`)[0];
+            elementoEmpresa = xpath("((//main/div/div)[2]/div/div/div/div/div//p/a)[1]")[0];
+            elementoUbicacion = xpath("((((//main/div/div)[2]/div/div)[2])//p/span)[1]")[0];
+            elementoModalidadTrabajo = xpath("((((//main/div/div)[2]/div/div)[2])//div/a/span)[1]")[0];
 
-            if (enlaceVacante && enlaceVacante.innerText != '') {
+            if (
+                elementoEnlaceVacante && elementoEnlaceVacante.innerText != '' &&
+                elementoEmpresa && elementoEmpresa.innerText != '' &&
+                elementoUbicacion && elementoUbicacion.innerText != '' &&
+                elementoModalidadTrabajo && elementoModalidadTrabajo.innerText != ''
+            ) {
                 validacionTituloActivo = true;
             };
 
@@ -76,15 +100,37 @@ while (validacionBotónSiguiente) {
         }
 
         if (contage_tiempo > limite_tiempo) {
-            throw "Enlace de la vacante no localizado";
+            throw "EnlaceVacante de la vacante no localizado";
         }
+
+        textoElementoEmpresa = elementoEmpresa.innerText.trim();
+        
+        textoElementoUbicacion = elementoUbicacion.innerText.trim();
+
+        ubicacionDividida = textoElementoUbicacion.split(',').map(item => item.trim());
+        ubicacion.ciudad = ubicacionDividida[0] || null;
+        ubicacion.region = ubicacionDividida[1] || null;
+        ubicacion.pais = ubicacionDividida[2] || null;
+
+        textoModalidadTrabajo = elementoModalidadTrabajo.innerText.trim();
     
-        if (enlaceVacante && enlaceVacante.href.includes('jobs')) {
-            resultados.push({
-                Vacante: textoEnlace,
-                Enlace: enlaceVacante.href
-            });
+        if (!listaModalidades.includes(textoModalidadTrabajo.toUpperCase())) {
+            textoModalidadTrabajo = null;
         }
+
+        if (elementoEnlaceVacante && elementoEnlaceVacante.href.includes('jobs')) {
+            rutaEnlaceVacante = elementoEnlaceVacante.href
+        }
+
+        resultados.push({
+            Vacante: textoEnlaceVacante,
+            EnlaceVacante: rutaEnlaceVacante,
+            NombreEmpresa: textoElementoEmpresa,
+            ciudadVacante: ubicacion.ciudad,
+            regionVacante: ubicacion.region,
+            paisVacante: ubicacion.pais,
+            ModalidadTrabajo: textoModalidadTrabajo,
+        });
     };
 
     botónSiguiente = xpath(
@@ -102,4 +148,15 @@ while (validacionBotónSiguiente) {
     contagePáginas = contagePáginas + 1;
 };
 
-console.table(resultados, ['Vacante', 'Enlace']);
+console.table(
+    resultados, 
+    [
+        "Vacante",
+        "EnlaceVacante",
+        "NombreEmpresa",
+        "ciudadVacante",
+        "regionVacante",
+        "paisVacante",
+        "ModalidadTrabajo"
+    ]
+);

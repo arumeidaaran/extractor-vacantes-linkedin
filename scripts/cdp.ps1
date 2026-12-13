@@ -50,7 +50,7 @@ function Assert-CdpConsoleLevels($Niveles) {
     }
 }
 
-function Get-EdgeTargetWebSocket([string]$IdPestana, [string]$FiltroPestana) {
+function Get-EdgeTarget([string]$IdPestana, [string]$FiltroPestana) {
     $Destinos = Invoke-RestMethod -Uri 'http://127.0.0.1:9222/json/list' -TimeoutSec 5
     $Pestanas = @(
         $Destinos | Where-Object {
@@ -61,11 +61,16 @@ function Get-EdgeTargetWebSocket([string]$IdPestana, [string]$FiltroPestana) {
     )
 
     if ($Pestanas.Count -ne 1) {
+        if ($IdPestana) { throw "La pestana $IdPestana ya no esta disponible o no coincide con $FiltroPestana." }
         $Pestanas | Select-Object id, url | Format-Table | Out-Host
         throw "Se requiere una pestana que coincida con $FiltroPestana. Si hay varias, usa -IdPestana."
     }
 
-    [uri]$Pestanas[0].webSocketDebuggerUrl
+    $Pestanas[0]
+}
+
+function Get-EdgeTargetWebSocket([string]$IdPestana, [string]$FiltroPestana) {
+    [uri](Get-EdgeTarget $IdPestana $FiltroPestana).webSocketDebuggerUrl
 }
 
 function Invoke-JavaScript($Socket, $Codigo, [bool]$DevolverValor, $Cancelacion = [Threading.CancellationToken]::None, [bool]$ModoREPL = $true, [string]$BindingSalida, [scriptblock]$AlEvento) {
@@ -110,7 +115,7 @@ function Invoke-CDP($Socket, [string]$Metodo, [hashtable]$Parametros, $Cancelaci
 
                 if ($Mensaje.MessageType -eq
                     [System.Net.WebSockets.WebSocketMessageType]::Close) {
-                    throw "El navegador cerró la conexión."
+                    throw [Net.WebSockets.WebSocketException]::new([Net.WebSockets.WebSocketError]::ConnectionClosedPrematurely)
                 }
 
                 $Memoria.Write($Buffer, 0, $Mensaje.Count)

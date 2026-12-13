@@ -10,7 +10,31 @@ $Filtro = [System.Management.Automation.WildcardPattern]::new(
 )
 Assert-CdpConsoleLevels $Niveles
 Write-Host 'CDP: preparando conexion'
-& (Join-Path $PSScriptRoot 'Start-DebugModeMicrosoftEdge.ps1')
+
+$Endpoint = 'http://127.0.0.1:9222/json'
+function Get-EdgeBrowserSocket {
+    try {
+        $Version = Invoke-RestMethod -Uri "$Endpoint/version" -TimeoutSec 5
+        $Destinos = Invoke-RestMethod -Uri "$Endpoint/list" -TimeoutSec 5
+    } catch [System.Net.WebException] {
+        if ($_.Exception.Status -notin 'ConnectFailure', 'Timeout', 'RequestCanceled') { throw }
+        return
+    }
+    $SocketNavegador = [uri]$Version.webSocketDebuggerUrl
+    if ($SocketNavegador.Scheme -ne 'ws' -or !$SocketNavegador.IsLoopback -or $SocketNavegador.Port -ne 9222) {
+        throw 'Edge no devolvio un WebSocket local en el puerto 9222.'
+    }
+    if ($Destinos | Where-Object { $_.type -eq 'page' -and $Filtro.IsMatch([string]$_.url) }) {
+        $SocketNavegador
+    }
+}
+
+$DestinoEdge = Get-EdgeBrowserSocket
+if (!$DestinoEdge) {
+    & (Join-Path $PSScriptRoot 'Start-DebugModeMicrosoftEdge.ps1')
+    $DestinoEdge = Get-EdgeBrowserSocket
+    if (!$DestinoEdge) { throw 'No se pudo encontrar la pestana solicitada para F5.' }
+}
 
 $PowerShellAssembly = [System.Management.Automation.WildcardPattern].Assembly.Location
 Add-Type -ReferencedAssemblies 'System.Web.Extensions', $PowerShellAssembly -TypeDefinition @'
@@ -53,6 +77,8 @@ public static class EdgeDebugConnection {
                         // Conserva eventos de control de la consola, como abrir y cerrar grupos.
                         return null;
                 }
+            case "Runtime.exceptionThrown":
+                return "error";
             case "Log.entryAdded":
                 var parameters = (Dictionary<string, object>)message["params"];
                 var entry = (Dictionary<string, object>)parameters["entry"];
@@ -200,11 +226,6 @@ public static class EdgeDebugConnection {
 }
 '@
 
-$Version = Invoke-RestMethod -Uri 'http://127.0.0.1:9222/json/version' -TimeoutSec 5
-$DestinoEdge = [uri]$Version.webSocketDebuggerUrl
-if ($DestinoEdge.Scheme -ne 'ws' -or !$DestinoEdge.IsLoopback -or $DestinoEdge.Port -ne 9222) {
-    throw 'Edge no devolvio un WebSocket local en el puerto 9222.'
-}
 $Escucha = [Net.HttpListener]::new()
 $Escucha.Prefixes.Add('http://127.0.0.1:9223/')
 try {

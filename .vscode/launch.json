@@ -10,6 +10,7 @@
             "inspectUri": "ws://127.0.0.1:9223{browserInspectUriPath}",
             "targetSelection": "pick",
             "pauseForSourceMap": true,
+            "resolveSourceMapLocations": ["**", "!{http,https,chrome,chrome-*,edge,edge-*,devtools}://**"],
             "preLaunchTask": "Edge: preparar conexion CDP",
             "webRoot": "${workspaceFolder}"
         }

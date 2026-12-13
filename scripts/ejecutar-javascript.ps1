@@ -69,6 +69,37 @@ function Wait-EdgeDocument($Socket, [string]$FiltroPestana) {
     }
 }
 
+function Connect-EdgeExecution($Pestana, [string]$FiltroPestana, [bool]$EscucharConsola) {
+    for ($Intento = 1; $Intento -le 2; $Intento++) {
+        if ($Intento -gt 1) { $Pestana = Get-EdgeTarget $Pestana.id $FiltroPestana }
+        $Socket = [Net.WebSockets.ClientWebSocket]::new()
+        $Conectado = $false
+        try {
+            $LimiteConexion = [Threading.CancellationTokenSource]::new(7000)
+            try {
+                [void]$Socket.ConnectAsync([uri]$Pestana.webSocketDebuggerUrl, $LimiteConexion.Token).GetAwaiter().GetResult()
+            } finally {
+                $LimiteConexion.Dispose()
+            }
+            Wait-EdgeDocument $Socket $FiltroPestana
+            if ($EscucharConsola) {
+                # Runtime.enable entrega el historial antes de instalar el callback de ejecución.
+                [void](Invoke-CDP $Socket 'Runtime.enable' @{})
+            }
+            $Conectado = $true
+            return $Socket
+        } catch [Net.WebSockets.WebSocketException] {
+            if ($Intento -eq 2) {
+                throw "Edge cerro la conexion durante la preparacion de la pestana $($Pestana.id). $($_.Exception.Message)"
+            }
+            Write-Verbose "Reintentando la conexion con la misma pestana antes de ejecutar JavaScript."
+        } finally {
+            if (!$Conectado) { $Socket.Dispose() }
+        }
+        Start-Sleep -Milliseconds 300
+    }
+}
+
 function Write-CdpConsoleMessage($Evento, [string]$Origen, $Niveles) {
     if ($Evento.method -ne 'Runtime.consoleAPICalled') { return }
     $Mensaje = $Evento.params
@@ -169,11 +200,19 @@ function Invoke-Componente($Socket, $Ruta) {
     Write-Verbose "Origen CDP: $Origen"
     Write-Verbose "Enviando archivo a Edge: $Ruta"
     if ($BindingSalida) {
-        [void](Invoke-CDP $Socket 'Runtime.addBinding' @{ name = $BindingSalida })
+        try {
+            [void](Invoke-CDP $Socket 'Runtime.addBinding' @{ name = $BindingSalida })
+        } catch [Net.WebSockets.WebSocketException] {
+            throw "Edge cerro la conexion antes de enviar el archivo $Ruta."
+        }
     }
-    $Resultado = Invoke-JavaScript $Socket $Codigo $EsModulo -ModoREPL (!$EsModulo) -BindingSalida $BindingSalida -AlEvento {
-        param($Evento)
-        Write-CdpConsoleMessage $Evento $Origen $Configuracion.NivelesConsola
+    try {
+        $Resultado = Invoke-JavaScript $Socket $Codigo $EsModulo -ModoREPL (!$EsModulo) -BindingSalida $BindingSalida -AlEvento {
+            param($Evento)
+            Write-CdpConsoleMessage $Evento $Origen $Configuracion.NivelesConsola
+        }
+    } catch [Net.WebSockets.WebSocketException] {
+        throw "Edge cerro la conexion durante la ejecucion de $Ruta. No se pudo confirmar el resultado."
     }
     if ($Resultado.value -eq 'detenido') {
         Write-Host 'Ejecucion detenida.'
@@ -187,15 +226,10 @@ function Invoke-Componente($Socket, $Ruta) {
 if (!$IdPestana) {
     & (Join-Path $PSScriptRoot 'Start-DebugModeMicrosoftEdge.ps1')
 }
-$Destino = Get-EdgeTargetWebSocket $IdPestana $Configuracion.FiltroPestana
-$Socket = [System.Net.WebSockets.ClientWebSocket]::new()
+$Pestana = Get-EdgeTarget $IdPestana $Configuracion.FiltroPestana
+$EscucharConsola = $null -eq $Configuracion.NivelesConsola -or $Configuracion.NivelesConsola.Count
+$Socket = Connect-EdgeExecution $Pestana $Configuracion.FiltroPestana $EscucharConsola
 try {
-    [void]$Socket.ConnectAsync($Destino, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
-    Wait-EdgeDocument $Socket $Configuracion.FiltroPestana
-    if ($null -eq $Configuracion.NivelesConsola -or $Configuracion.NivelesConsola.Count) {
-        # Runtime.enable entrega el historial antes de instalar el callback de ejecución.
-        [void](Invoke-CDP $Socket 'Runtime.enable' @{})
-    }
     foreach ($Ruta in $Rutas) {
         Invoke-Componente $Socket $Ruta
     }

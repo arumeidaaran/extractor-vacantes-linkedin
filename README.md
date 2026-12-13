@@ -33,7 +33,11 @@ Este proyecto recorre los resultados de una búsqueda de empleo abierta en Linke
 
 4. Sigue los mensajes en la terminal donde ejecutaste el comando. Los resultados quedan disponibles como `resultados` en la pestaña. Si hay varias pestañas compatibles, [elige la búsqueda por su ID](docs/integracion-edge-cdp/ejecucion.md#elegir-una-pestaña).
 
-Para depurar, abre la raíz con `code .` o abre [`proyecto.code-workspace`](proyecto.code-workspace). Pon un breakpoint en el extractor y pulsa **F5**. Con una sola pestaña compatible, ejecuta con **Ctrl+Mayús+B**. Si hay varias, elige la búsqueda en el selector de VS Code y pasa el ID de esa pestaña a PowerShell con `-IdPestana`. Para interrumpir la ejecución, usa el [comando de parada](docs/integracion-edge-cdp/parada.md) desde otra terminal.
+Para depurar, abre la raíz con `code .` o abre [`proyecto.code-workspace`](proyecto.code-workspace). Pon un breakpoint en el extractor y pulsa **F5**. Si hay una sola pestaña compatible en Edge con CDP, F5 la reutiliza. Si hay varias, elige la búsqueda en el selector. Si falta un destino compatible, F5 inicia Edge con CDP cuando hace falta y abre automáticamente solo la pestaña de `urlInicial`.
+
+Tras conectar, ejecuta con **Ctrl+Mayús+B** si hay una sola pestaña compatible. Si hay varias, usa PowerShell con `-IdPestana` y el ID de la pestaña elegida en F5. La ejecución carga el contexto del extractor en esa pestaña. Una vez ejecutada la inicialización, puedes consultar `typeof xpath` en la **Consola de depuración**. [Guía de depuración](docs/integracion-edge-cdp/depuracion.md).
+
+Para interrumpir la ejecución, usa el [comando de parada](docs/integracion-edge-cdp/parada.md) desde otra terminal.
 
 ## Estructura del proyecto
 
