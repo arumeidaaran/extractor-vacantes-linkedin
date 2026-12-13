@@ -24,14 +24,14 @@ Este proyecto recorre los resultados de una búsqueda de empleo abierta en Linke
 ## Empezar
 
 1. Revisa los [requisitos](docs/integracion-edge-cdp/requisitos.md) e [instala esbuild](docs/integracion-edge-cdp/esbuild.md). El extractor usa un módulo JavaScript.
-2. Abre tu búsqueda de empleo en el perfil de depuración de Edge. Si aún no está abierto, puedes iniciarlo con `scripts/Start-DebugModeMicrosoftEdge.ps1`.
+2. Abre tu búsqueda de empleo en la ventana de Edge que usa CDP. Puedes abrir esa ventana con `scripts/Start-DebugModeMicrosoftEdge.ps1`.
 3. Desde la raíz del repositorio, ejecuta el archivo principal en PowerShell.
 
    ```powershell
    & .\scripts\ejecutar-javascript.ps1 -Principal
    ```
 
-4. Consulta la tabla en la consola de Edge DevTools. Si hay varias pestañas compatibles, [elige la búsqueda por su ID](docs/integracion-edge-cdp/ejecucion.md#elegir-una-pestaña).
+4. Sigue los mensajes en la terminal donde ejecutaste el comando. Los resultados quedan disponibles como `resultados` en la pestaña. Si hay varias pestañas compatibles, [elige la búsqueda por su ID](docs/integracion-edge-cdp/ejecucion.md#elegir-una-pestaña).
 
 Para depurar, abre la raíz con `code .` o abre [`proyecto.code-workspace`](proyecto.code-workspace). Pon un breakpoint en el extractor y pulsa **F5**. Con una sola pestaña compatible, ejecuta con **Ctrl+Mayús+B**. Si hay varias, elige la búsqueda en el selector de VS Code y pasa el ID de esa pestaña a PowerShell con `-IdPestana`. Para interrumpir la ejecución, usa el [comando de parada](docs/integracion-edge-cdp/parada.md) desde otra terminal.
 

@@ -14,6 +14,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'cdp.ps1')
 $Configuracion = Get-CdpConfiguration
+Assert-CdpConsoleLevels $Configuracion.NivelesConsola
 $RaizProyecto = Split-Path -Parent $PSScriptRoot
 
 if ($Principal) {
@@ -66,6 +67,34 @@ function Wait-EdgeDocument($Socket, [string]$FiltroPestana) {
     } finally {
         $Limite.Dispose()
     }
+}
+
+function Write-CdpConsoleMessage($Evento, [string]$Origen, $Niveles) {
+    if ($Evento.method -ne 'Runtime.consoleAPICalled') { return }
+    $Mensaje = $Evento.params
+    if ($Origen -cnotin $Mensaje.stackTrace.callFrames.url) { return }
+
+    $Nivel = switch ($Mensaje.type) {
+        'debug' { 'verbose' }
+        'warning' { 'warning' }
+        { $_ -in 'error', 'assert' } { 'error' }
+        { $_ -in 'log', 'info', 'dir', 'dirxml', 'table', 'trace', 'count', 'timeEnd' } { 'info' }
+    }
+    if (!$Nivel -or ($null -ne $Niveles -and $Nivel -cnotin $Niveles)) { return }
+    if ($Mensaje.type -ceq 'table' -and $Mensaje.args.Count -gt 0) {
+        $DatosTabla = $Mensaje.args[0]
+        if ($DatosTabla.subtype -ceq 'array' -and $DatosTabla.description -ceq 'Array(0)') { return }
+    }
+
+    $Partes = foreach ($Argumento in $Mensaje.args) {
+        if ($Argumento.subtype -eq 'null') { 'null' }
+        elseif ($Argumento.value -is [string]) { $Argumento.value }
+        elseif ($Argumento.PSObject.Properties['value']) { ConvertTo-Json -InputObject $Argumento.value -Compress }
+        elseif ($Argumento.unserializableValue) { $Argumento.unserializableValue }
+        elseif ($Argumento.description) { $Argumento.description }
+        else { $Argumento.type }
+    }
+    Write-Host ($Partes -join ' ')
 }
 
 function Invoke-Componente($Socket, $Ruta) {
@@ -142,7 +171,10 @@ function Invoke-Componente($Socket, $Ruta) {
     if ($BindingSalida) {
         [void](Invoke-CDP $Socket 'Runtime.addBinding' @{ name = $BindingSalida })
     }
-    $Resultado = Invoke-JavaScript $Socket $Codigo $EsModulo -ModoREPL (!$EsModulo) -BindingSalida $BindingSalida
+    $Resultado = Invoke-JavaScript $Socket $Codigo $EsModulo -ModoREPL (!$EsModulo) -BindingSalida $BindingSalida -AlEvento {
+        param($Evento)
+        Write-CdpConsoleMessage $Evento $Origen $Configuracion.NivelesConsola
+    }
     if ($Resultado.value -eq 'detenido') {
         Write-Host 'Ejecucion detenida.'
     } elseif ($EsModulo -and $Resultado.value -ne 'terminado') {
@@ -160,6 +192,10 @@ $Socket = [System.Net.WebSockets.ClientWebSocket]::new()
 try {
     [void]$Socket.ConnectAsync($Destino, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
     Wait-EdgeDocument $Socket $Configuracion.FiltroPestana
+    if ($null -eq $Configuracion.NivelesConsola -or $Configuracion.NivelesConsola.Count) {
+        # Runtime.enable entrega el historial antes de instalar el callback de ejecución.
+        [void](Invoke-CDP $Socket 'Runtime.enable' @{})
+    }
     foreach ($Ruta in $Rutas) {
         Invoke-Componente $Socket $Ruta
     }

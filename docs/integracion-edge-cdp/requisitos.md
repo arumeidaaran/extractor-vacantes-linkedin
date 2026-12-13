@@ -11,4 +11,4 @@ Los ejemplos de PowerShell se ejecutan desde la raíz del repositorio. Sustituye
 
 Si vas a ejecutar un JavaScript clásico desde PowerShell, basta con Windows PowerShell y Edge. Para usar importaciones y exportaciones, prepara esbuild antes de [ejecutar un módulo](ejecucion.md). Para usar breakpoints o tareas de VS Code, sigue los pasos de [apertura del espacio de trabajo](abrir-en-vs-code.md).
 
-El puerto `9222` corresponde al perfil de Edge con depuración remota. El puerto `9223` se usa al conectar el depurador de VS Code mediante el [puente local](componentes.md).
+El puerto `9222` ofrece la conexión CDP con Edge. El puerto `9223` se usa al conectar el depurador de VS Code mediante el [puente local](componentes.md).

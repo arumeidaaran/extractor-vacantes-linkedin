@@ -25,7 +25,7 @@ if ($null -eq $Destinos) {
     if (!$Edge) { throw 'No se encontro la instalacion de Microsoft Edge.' }
 
     $Perfil = Join-Path $env:LOCALAPPDATA 'EdgeDebug'
-    Write-Host 'Iniciando Edge con CDP en el puerto 9222.'
+    Write-Verbose 'Iniciando Edge con CDP en el puerto 9222.'
     Start-Process -FilePath $Edge -WindowStyle Normal -ArgumentList @(
         '--remote-debugging-port=9222'
         "--user-data-dir=`"$Perfil`""
@@ -43,7 +43,7 @@ if ($Destinos | Where-Object { $_.type -eq 'page' -and $_.url -like $Configuraci
     return
 }
 
-Write-Host "Abriendo $($Configuracion.UrlInicial) en el perfil de depuracion."
+Write-Verbose "Abriendo $($Configuracion.UrlInicial) en Edge."
 $NuevaPestana = Invoke-RestMethod -Method Put -Uri "$Endpoint/new?$([uri]::EscapeDataString($Configuracion.UrlInicial))" -TimeoutSec 5
 $Limite = [DateTime]::UtcNow.AddSeconds(20)
 do {

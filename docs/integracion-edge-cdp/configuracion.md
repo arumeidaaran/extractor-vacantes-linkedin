@@ -10,7 +10,7 @@ Edita [edge-cdp.json](../../edge-cdp.json) para adaptar la integración a tu pro
 | `filtroPestana` | Patrón que identifica las pestañas donde pueden conectarse PowerShell y VS Code. Debe coincidir con `urlInicial`. |
 | `archivoPrincipal` | Ruta relativa del archivo que ejecutan `-Principal` y **Ctrl+Mayús+B**. |
 | `entradasModulo` | Rutas relativas de los `.js` que el cargador debe tratar como módulos. Usa `[]` si no necesitas declarar ninguno. Los `.mjs` se reconocen automáticamente y el empaquetado sigue sus importaciones. |
-| `nivelesConsola` | Lista de niveles que llegan a la Consola de depuración de VS Code. Consulta [cómo filtrar los registros](depuracion.md#filtrar-los-registros-en-vs-code). |
+| `nivelesConsola` | Lista de niveles que se muestran en PowerShell y en la Consola de depuración de VS Code. Consulta [cómo filtrar los registros](depuracion.md#filtrar-los-registros-en-vs-code). |
 | `claveEjecucion` | Identificador que comparten los comandos de inicio y parada para localizar una ejecución controlada. Admite letras, números, puntos, guiones y guiones bajos. |
 
 ## Filtro de pestañas

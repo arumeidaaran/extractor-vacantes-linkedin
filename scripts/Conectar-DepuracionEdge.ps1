@@ -8,16 +8,7 @@ $Niveles = $Configuracion.NivelesConsola
 $Filtro = [System.Management.Automation.WildcardPattern]::new(
     $Configuracion.FiltroPestana, [System.Management.Automation.WildcardOptions]::IgnoreCase
 )
-if ($null -ne $Niveles) {
-    if ($Niveles -isnot [array]) {
-        throw 'nivelesConsola debe ser una lista en edge-cdp.json.'
-    }
-    foreach ($Nivel in $Niveles) {
-        if ($Nivel -cnotin 'verbose', 'info', 'warning', 'error') {
-            throw "Nivel de consola no valido: '$Nivel'. Usa verbose, info, warning o error."
-        }
-    }
-}
+Assert-CdpConsoleLevels $Niveles
 Write-Host 'CDP: preparando conexion'
 & (Join-Path $PSScriptRoot 'Start-DebugModeMicrosoftEdge.ps1')
 

@@ -27,6 +27,8 @@ Para iniciar otra sesión, termina primero la ejecución con el [comando de para
 
 3. Guarda el archivo. Si ya estás depurando, desconecta la sesión y vuelve a pulsar **F5**. El puente lee la lista cuando se inicia la conexión.
 
-El puente CDP revisa el nivel de cada mensaje de Edge antes de reenviarlo a VS Code. Con una lista configurada, pasa los mensajes cuyo nivel figure en ella, tanto los de la página como los de tus scripts. Las excepciones de JavaScript y los mensajes propios del depurador pueden aparecer incluso con la lista vacía. Edge DevTools conserva sus propios filtros, y este ajuste se aplica solo a la conexión de depuración de VS Code.
+El puente CDP aplica `nivelesConsola` a los mensajes que reenvía a la **Consola de depuración** durante una sesión F5, tanto los de la página como los de tus scripts. Las excepciones de JavaScript y los mensajes propios del depurador pueden aparecer incluso con la lista vacía. Edge DevTools conserva sus propios filtros.
+
+El cargador de PowerShell aplica la misma lista a los mensajes del código que ejecuta. Esa salida se muestra en la terminal que lanzó el comando, incluso con F5 desactivado. [Ver los mensajes en la terminal](ejecucion.md#ver-los-mensajes-en-la-terminal).
 
 En **Edge → DevTools → Fuentes → Área de trabajo** puedes añadir la carpeta del repositorio para ver sus archivos locales. El área de trabajo y los archivos cargados en el contexto de la página cumplen funciones distintas.

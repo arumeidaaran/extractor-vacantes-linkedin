@@ -38,6 +38,18 @@ function Get-CdpConfiguration {
     $Configuracion
 }
 
+function Assert-CdpConsoleLevels($Niveles) {
+    if ($null -eq $Niveles) { return }
+    if ($Niveles -isnot [array]) {
+        throw 'nivelesConsola debe ser una lista en edge-cdp.json.'
+    }
+    foreach ($Nivel in $Niveles) {
+        if ($Nivel -cnotin 'verbose', 'info', 'warning', 'error') {
+            throw "Nivel de consola no valido: '$Nivel'. Usa verbose, info, warning o error."
+        }
+    }
+}
+
 function Get-EdgeTargetWebSocket([string]$IdPestana, [string]$FiltroPestana) {
     $Destinos = Invoke-RestMethod -Uri 'http://127.0.0.1:9222/json/list' -TimeoutSec 5
     $Pestanas = @(
@@ -56,14 +68,14 @@ function Get-EdgeTargetWebSocket([string]$IdPestana, [string]$FiltroPestana) {
     [uri]$Pestanas[0].webSocketDebuggerUrl
 }
 
-function Invoke-JavaScript($Socket, $Codigo, [bool]$DevolverValor, $Cancelacion = [Threading.CancellationToken]::None, [bool]$ModoREPL = $true, [string]$BindingSalida) {
+function Invoke-JavaScript($Socket, $Codigo, [bool]$DevolverValor, $Cancelacion = [Threading.CancellationToken]::None, [bool]$ModoREPL = $true, [string]$BindingSalida, [scriptblock]$AlEvento) {
     $Respuesta = Invoke-CDP $Socket 'Runtime.evaluate' @{
         expression = $Codigo
         includeCommandLineAPI = $true
         awaitPromise = $true
         replMode = $ModoREPL
         returnByValue = $DevolverValor
-    } $Cancelacion -BindingSalida $BindingSalida
+    } $Cancelacion -BindingSalida $BindingSalida -AlEvento $AlEvento
     if ($Respuesta.exceptionDetails) {
         throw ($Respuesta.exceptionDetails | ConvertTo-Json -Depth 10)
     }
